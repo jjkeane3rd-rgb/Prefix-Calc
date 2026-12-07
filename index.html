@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121416" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SI Calc">
+<title>SI Calculator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, exact bench calculator.
+   IDEA: the circuit app's graph-paper display, with a keypad below it.
+   PICTURE: the live answer, large, with its prefix in blue and its unit in bold.
+   COLOUR and TYPE: white, black ink, blue for prefixes, red only for clear/errors; IBM Plex Mono + Sans.
+   LAYOUT: one phone column: header, display, answer-prefix chips, prefix keys, unit keys, keypad. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121416);--ink:light-dark(#15171a,#e9ecef);--mute:light-dark(#5d646c,#9aa3ab);
+--line:light-dark(#d9dee3,#2b3137);--grid:light-dark(#edf1f4,#1b1f23);--num:light-dark(#f6f8f9,#1c2024);--op:light-dark(#e9edf0,#262b30);
+--blue:light-dark(#1d5bd8,#7ea8ff);--bluebg:light-dark(#eef3fd,#17233a);--blueln:light-dark(#b9cdf5,#2c4372);
+--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fdf0ef,#3a1d1b);--redln:light-dark(#f1c3c0,#5c2c29)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:10px;
+ padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+h1{margin:0;font-size:21px;font-weight:600}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center}
+.hd{display:flex;gap:6px}
+.disp{border:1px solid var(--line);border-radius:18px;padding:12px 14px 10px;background-color:var(--bg);
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;display:flex;flex-direction:column;gap:4px}
+.mono{font-family:"IBM Plex Mono",monospace}
+.last{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:20px}
+.expr{font-size:24px;text-align:right;white-space:nowrap;overflow-x:auto;scrollbar-width:none;min-height:34px}
+.expr::-webkit-scrollbar{display:none}
+.expr .p,.res .p,.last .p{color:var(--blue)}.expr .u,.res .u,.last .u{font-weight:600}
+.caret{display:inline-block;width:2px;height:1em;background:var(--ink);vertical-align:-3px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.res{text-align:right;white-space:nowrap;font-weight:500;line-height:1.05;min-height:58px;overflow:hidden}
+.res .eq{color:var(--mute);font-weight:400;font-size:.55em}
+.res.pre{color:var(--mute)}
+.err{color:var(--red);font-size:17px;text-align:right;min-height:58px;display:flex;align-items:center;justify-content:flex-end;text-align:right}
+.alt{font-size:13px;color:var(--mute);text-align:right;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-size:13px;color:var(--mute);margin:2px 0 4px}
+.chips{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.chips button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:15px;padding:0}
+.chips button[data-a=auto]{font-size:12px}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.row7,.row8{display:grid;gap:6px}.row7{grid-template-columns:repeat(7,minmax(0,1fr))}.row8{grid-template-columns:repeat(8,minmax(0,1fr))}
+.pk{height:46px;border-radius:12px;border:1.5px solid var(--blueln);background:var(--bluebg);color:var(--blue);font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:500;padding:0}
+.uk{height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:600;padding:0}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(52px,1fr);gap:8px;flex:1}
+.pad button{border-radius:14px;border:1px solid var(--line);font-family:"IBM Plex Mono",monospace;font-size:22px;padding:0}
+.k-n{background:var(--num)}.k-o{background:var(--op);font-weight:500}.k-f{background:var(--bg);font-size:19px!important}
+.k-c{background:var(--redbg);border-color:var(--redln)!important;color:var(--red);font-size:18px!important;font-weight:600}
+.k-e{background:var(--ink);color:var(--bg);border-color:var(--ink)!important;font-size:26px!important}
+button:active{filter:brightness(.92)}
+.sheet{position:fixed;inset:0;background:color-mix(in srgb,#000 40%,transparent);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.sheet>div{background:var(--bg);width:100%;max-width:480px;max-height:75dvh;border-radius:20px 20px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sheet h2{margin:0;font-size:19px}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tb{min-height:44px;padding:6px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.hl{list-style:none;margin:0;padding:0;overflow-y:auto}
+.hl button{width:100%;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;display:block;min-height:44px}
+.hl .e{display:block;font-size:14px;color:var(--mute);overflow-wrap:anywhere}.hl .r{display:block;font-size:19px}
+.empty{color:var(--mute);font-size:15px;padding:12px 0}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media(max-height:760px){.lbl{display:none}.last{display:none}.pad{grid-auto-rows:minmax(46px,1fr);gap:6px}.pk,.uk{height:44px}.app{gap:8px}}
+@media(prefers-reduced-motion:reduce){.caret{animation:none}.toast{transition:none}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>SI Calculator</h1>
+    <div class="hd">
+      <button class="ib" id="histBtn" type="button" aria-label="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+      <button class="ib" id="copyBtn" type="button" aria-label="Copy answer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+  </header>
+
+  <section class="disp" aria-label="Display">
+    <div class="last mono" id="last"></div>
+    <div class="expr mono" id="expr" aria-live="polite"></div>
+    <div id="res" class="res mono" aria-live="polite"></div>
+    <div class="alt mono" id="alt"></div>
+    <div class="lbl">Show answer in</div>
+    <div class="chips" id="chips" role="group" aria-label="Answer prefix"></div>
+  </section>
+
+  <section aria-label="Prefix keys">
+    <div class="lbl">Prefix for the number you’re typing</div>
+    <div class="row7" id="pkeys"></div>
+  </section>
+  <section aria-label="Unit keys">
+    <div class="lbl">Unit</div>
+    <div class="row8" id="ukeys"></div>
+  </section>
+
+  <section class="pad" id="pad" aria-label="Keypad"></section>
+</main>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div>
+    <div class="sh"><h2 id="hTitle">History</h2><div style="display:flex;gap:6px"><button class="tb" type="button" id="hClear">Clear</button><button class="tb" type="button" id="hClose">Done</button></div></div>
+    <p class="lbl" style="margin:0">Tap a line to use that calculation again.</p>
+    <ul class="hl mono" id="hList"></ul>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// ---------- quantities: value + SI dimensions [kg, m, s, A]
+const PFX={G:1e9,M:1e6,k:1e3,'':1,m:1e-3,'µ':1e-6,n:1e-9,p:1e-12};
+const PKEYS=[['G','giga'],['M','mega'],['k','kilo'],['m','milli'],['µ','micro'],['n','nano'],['p','pico']];
+const UNITS={V:[1,2,-3,-1],A:[0,0,0,1],'Ω':[1,2,-3,-2],W:[1,2,-3,0],F:[-1,-2,4,2],H:[1,2,-2,-2],s:[0,0,1,0],Hz:[0,0,-1,0]};
+const UNAMES={V:'volt',A:'ampere','Ω':'ohm',W:'watt',F:'farad',H:'henry',s:'second',Hz:'hertz'};
+const OUT=[['Hz',[0,0,-1,0]],['V',UNITS.V],['A',UNITS.A],['Ω',UNITS['Ω']],['W',UNITS.W],['F',UNITS.F],['H',UNITS.H],['s',UNITS.s],['C',[0,0,1,1]],['J',[1,2,-2,0]],['S',[-1,-2,3,2]],['Wb',[1,2,-2,-1]]];
+const eqD=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<1e-9);
+const add=(a,b,k=1)=>a.map((x,i)=>x+k*b[i]);
+const ZERO=[0,0,0,0];
+function dimName(d){if(eqD(d,ZERO))return '';
+ for(const [n,u] of OUT)if(eqD(d,u))return n;
+ for(const [a,ua] of OUT)for(const [b,ub] of OUT){if(eqD(d,add(ua,ub)))return a+'·'+b;if(a!==b&&eqD(d,add(ua,ub,-1)))return a+'/'+b}
+ const sup=n=>String(n).replace(/-/g,'⁻').replace(/\d/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
+ return ['kg','m','s','A'].map((b,i)=>d[i]?b+(d[i]!==1?sup(+d[i].toFixed(3)):''):'').filter(Boolean).join('·')}
+const label=d=>dimName(d)||'a plain number';
+
+// ---------- tokenizer + parser
+const NUM=/^(\d+\.?\d*|\.\d+)/;
+function tokenize(s){const t=[];let i=0;
+ while(i<s.length){const c=s[i];
+  if(c===' '){i++;continue}
+  const m=s.slice(i).match(NUM);
+  if(m){let j=i+m[1].length,pre='',unit='';
+   if('GMkmµnp'.includes(s[j]||'#')){pre=s[j];j++}
+   if(s.startsWith('Hz',j)){unit='Hz';j+=2}else if(UNITS[s[j]]&&!s.startsWith('Ans',j)){unit=s[j];j++}
+   t.push({t:'num',v:parseFloat(m[1])*PFX[pre],d:unit?UNITS[unit]:ZERO});i=j;continue}
+  if(s.startsWith('Ans',i)){t.push({t:'ans'});i+=3;continue}
+  if('+−×÷^∥()√'.includes(c)){t.push({t:c});i++;continue}
+  if(c==='-'){t.push({t:'−'});i++;continue}
+  throw new Error(UNITS[c]||'GMkmµnp'.includes(c)?'Put a number before '+c:'Unexpected '+c)}
+ return t}
+function evaluate(s,ans){const T=tokenize(s);let p=0;
+ const peek=()=>T[p]&&T[p].t,eat=x=>{if(peek()!==x)throw new Error(x===')'?'Missing )':'Expected '+x);p++};
+ const Q=(v,d)=>({v,d});
+ function expr(){let a=term();while(peek()==='+'||peek()==='−'){const o=T[p++].t,b=term();
+   if(!eqD(a.d,b.d))throw new Error(`Can’t ${o==='+'?'add':'subtract'} ${label(b.d)} ${o==='+'?'to':'from'} ${label(a.d)}`);a=Q(o==='+'?a.v+b.v:a.v-b.v,a.d)}return a}
+ function term(){let a=par();while(peek()==='×'||peek()==='÷'){const o=T[p++].t,b=par();
+   if(o==='÷'&&b.v===0)throw new Error('Can’t divide by zero');a=o==='×'?Q(a.v*b.v,add(a.d,b.d)):Q(a.v/b.v,add(a.d,b.d,-1))}return a}
+ function par(){let a=unary();while(peek()==='∥'){p++;const b=unary();
+   if(!eqD(a.d,b.d))throw new Error(`∥ needs matching units (${label(a.d)} vs ${label(b.d)})`);
+   if(a.v+b.v===0)throw new Error('∥ divides by zero here');a=Q(a.v*b.v/(a.v+b.v),a.d)}return a}
+ function unary(){if(peek()==='−'){p++;const a=unary();return Q(-a.v,a.d)}if(peek()==='+'){p++;return unary()}return power()}
+ function pw(a,e){if(!eqD(e.d,ZERO))throw new Error('A power can’t have a unit');const d=a.d.map(x=>x*e.v);
+   if(d.some(x=>Math.abs(x-Math.round(x))>1e-9))throw new Error(`Can’t take that root of ${label(a.d)}`);
+   const v=Math.pow(a.v,e.v);if(!isFinite(v))throw new Error(a.v<0?'No real answer (negative root)':'Answer too large');return Q(v,d.map(Math.round))}
+ function power(){const a=primary();if(peek()==='^'){p++;return pw(a,unary())}return a}
+ function primary(){const k=peek();
+  if(k==='num'){const x=T[p++];return Q(x.v,x.d)}
+  if(k==='ans'){p++;if(!ans)throw new Error('No answer yet');return Q(ans.v,ans.d)}
+  if(k==='('){p++;const a=expr();eat(')');return a}
+  if(k==='√'){p++;return pw(primary(),Q(.5,ZERO))}
+  if(k===undefined)throw new Error('Incomplete');
+  throw new Error('Missing a number before '+k)}
+ if(!T.length)throw new Error('Empty');
+ const r=expr();if(p<T.length)throw new Error(T[p].t==='num'||T[p].t==='('||T[p].t==='ans'?'Missing an operator':'Unexpected '+T[p].t);
+ if(!isFinite(r.v))throw new Error('Answer too large');return r}
+
+// ---------- formatting
+const SIG=new Intl.NumberFormat('en-US',{maximumSignificantDigits:7,useGrouping:false});
+const SIG6=new Intl.NumberFormat('en-US',{maximumSignificantDigits:6,useGrouping:false});
+const ORDER=['G','M','k','','m','µ','n','p'];
+function autoPre(v){const a=Math.abs(v);if(!a)return '';let e=Math.floor(Math.log10(a)/3)*3;
+ if(+(a/10**e).toPrecision(7)>=1000)e+=3;e=Math.max(-12,Math.min(9,e));return {9:'G',6:'M',3:'k',0:'','-3':'m','-6':'µ','-9':'n','-12':'p'}[e]}
+function fmt(q,pre,nf=SIG){const P=pre==='auto'?autoPre(q.v):pre;let n=nf.format(q.v/PFX[P]);
+ if(/e/i.test(n))n=(q.v/PFX[P]).toPrecision(6);return {n:n.replace('-','−'),p:P,u:dimName(q.d)}}
+const txt=f=>f.n+(f.p||f.u?' ':'')+f.p+f.u;
+const html=f=>`${f.n}${f.p||f.u?' ':''}<span class="p">${f.p}</span><span class="u">${f.u}</span>`;
+function exprHTML(s){return s.replace(/(\d+\.?\d*|\.\d+)([GMkmµnp])?(Hz|[VAΩWFHs](?!ns))?/g,(m,n,p,u)=>n+(p?`<span class="p">${p}</span>`:'')+(u?`<span class="u">${u}</span>`:''))}
+
+// ---------- state
+let st={expr:'',ans:null,done:false,pre:'auto',hist:[]};
+try{const s=JSON.parse(localStorage.getItem('si-calc-v1'));if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('si-calc-v1',JSON.stringify(st))}catch(e){}};
+let shown=null,errMsg='';
+
+// ---------- keys
+const KEYS=[['AC','c','All clear'],['⌫','f','Backspace'],['(','f','Open bracket'],[')','f','Close bracket'],['÷','o','Divide'],
+ ['7','n'],['8','n'],['9','n'],['∥','f','In parallel with'],['×','o','Multiply'],
+ ['4','n'],['5','n'],['6','n'],['xʸ','f','Power'],['−','o','Subtract'],
+ ['1','n'],['2','n'],['3','n'],['√','f','Square root'],['+','o','Add'],
+ ['0','n'],['.','n','Decimal point'],['±','f','Change sign'],['Ans','f','Last answer'],['=','e','Equals']];
+$('pad').innerHTML=KEYS.map(([k,c,n])=>`<button type="button" class="k-${c}" data-k="${k}" aria-label="${n||k}">${k}</button>`).join('');
+$('pkeys').innerHTML=PKEYS.map(([k,n])=>`<button type="button" class="pk" data-p="${k}" aria-label="${n}">${k}</button>`).join('');
+$('ukeys').innerHTML=Object.keys(UNITS).map(k=>`<button type="button" class="uk" data-u="${k}" aria-label="${UNAMES[k]}">${k}</button>`).join('');
+$('chips').innerHTML=['auto','G','M','k','','m','µ','n','p'].map(k=>`<button type="button" data-a="${k}" aria-label="${k==='auto'?'Automatic prefix':k?k+' prefix':'No prefix'}">${k||'×1'}</button>`).join('');
+
+// the number (with prefix/unit) at the very end of the expression
+const TAIL=/(\d+\.?\d*|\.\d+)([GMkmµnp]?)(Hz|[VAΩWFHs])?$/;
+function startFresh(){if(st.done){st.expr='';st.done=false}}
+function press(k){
+ if(k==='AC'){st.expr='';st.done=false;return}
+ if(k==='='){if(!st.expr)return;try{const r=evaluate(close(st.expr),st.ans);
+   st.hist.unshift({e:st.expr,v:r.v,d:r.d});st.hist=st.hist.slice(0,50);st.ans=r;st.done=true;errMsg=''}catch(e){errMsg=e.message}return}
+ errMsg='';
+ if(k==='⌫'){if(st.done){st.done=false}const s=st.expr;st.expr=s.endsWith('Ans')?s.slice(0,-3):s.endsWith('Hz')?s.slice(0,-2):s.endsWith('√(')?s.slice(0,-2):s.slice(0,-1);return}
+ if('÷×−+∥'.includes(k)||k==='xʸ'){const op=k==='xʸ'?'^':k;if(st.done){st.expr='Ans';st.done=false}
+   if(!st.expr&&op!=='−'){st.expr='Ans'}
+   if(/[÷×+∥^]$/.test(st.expr)||(/−$/.test(st.expr)&&op!=='−'))st.expr=st.expr.slice(0,-1);
+   st.expr+=op;return}
+ if(k==='±'){if(st.done){st.expr='Ans';st.done=false}const s=st.expr,m=s.match(/(\d+\.?\d*|\.\d+)([GMkmµnp]?)(Hz|[VAΩWFHs])?$|Ans$|\)$/);
+   if(!m||s===''){st.expr=s+'−';return}
+   let i=m.index;if(m[0]===')'){let dep=0;for(i=s.length-1;i>=0;i--){if(s[i]===')')dep++;if(s[i]==='('&&!--dep)break}if(i>0&&s[i-1]==='√')i--}
+   if(s[i-1]==='−'&&(i-1===0||/[(÷×+∥^−]/.test(s[i-2])))st.expr=s.slice(0,i-1)+s.slice(i);else st.expr=s.slice(0,i)+'−'+s.slice(i);return}
+ if(k==='√'){startFresh();st.expr+='√(';return}
+ if(k==='Ans'){startFresh();st.expr+='Ans';return}
+ if(k==='('||k===')'){startFresh();st.expr+=k;return}
+ if(k==='.'){startFresh();const m=st.expr.match(/(\d*\.?\d*)$/)[0];if(m.includes('.'))return;if(!/\d$/.test(st.expr))st.expr+='0';st.expr+='.';return}
+ if(/\d/.test(k)){startFresh();if(/([GMkmµnpVAΩWFHz)]|s)$/.test(st.expr)){toast('Add an operator first');return}st.expr+=k;return}}
+function pressPrefix(p){if(st.done){st.done=false;st.expr=''}const m=st.expr.match(TAIL);
+ if(!m){toast('Type a number first, then its prefix');return}st.expr=st.expr.slice(0,m.index)+m[1]+(m[2]===p?'':p)+(m[3]||'')}
+function pressUnit(u){if(st.done){st.done=false;st.expr=''}const m=st.expr.match(TAIL);
+ if(!m){toast('Type a number first, then its unit');return}st.expr=st.expr.slice(0,m.index)+m[1]+m[2]+(m[3]===u?'':u)}
+const close=s=>{const o=(s.match(/\(/g)||[]).length-(s.match(/\)/g)||[]).length;return s+')'.repeat(Math.max(0,o))};
+
+// ---------- render
+function render(){const s=st.expr;
+ $('expr').innerHTML=(s?exprHTML(s):'<span style="color:var(--mute)">0</span>')+(st.done?'':'<span class="caret"></span>');
+ $('expr').scrollLeft=1e6;
+ const h=st.hist[0];$('last').innerHTML=h&&!st.done?exprHTML(h.e)+' = '+html(fmt(h,st.pre)):'';
+ let q=null;if(st.done)q=st.ans;else if(s){try{q=evaluate(close(s),st.ans)}catch(e){}}
+ shown=q;const res=$('res');
+ if(errMsg){res.className='err';res.textContent=errMsg;$('alt').textContent='';}
+ else if(q){const f=fmt(q,st.pre);res.className='res mono'+(st.done?'':' pre');
+   res.style.fontSize='54px';res.innerHTML=`<span class="eq">= </span>`+html(f);
+   for(let z=52;res.scrollWidth>res.clientWidth+1&&z>=22;z-=2)res.style.fontSize=z+'px';
+   const i=ORDER.indexOf(f.p),alts=['',ORDER[i+1],ORDER[i-1]].filter((x,j,arr)=>x!==undefined&&x!==f.p&&arr.indexOf(x)===j).slice(0,2);
+   $('alt').textContent=alts.map(a=>'= '+txt(fmt(q,a,SIG6))).join('   ')}
+ else{res.className='res mono';res.style.fontSize='54px';res.innerHTML='';$('alt').textContent=''}
+ document.querySelectorAll('#chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===st.pre));
+ save()}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)}
+
+// ---------- events
+$('pad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){press(b.dataset.k);render()}});
+$('pkeys').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){errMsg='';pressPrefix(b.dataset.p);render()}});
+$('ukeys').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(b){errMsg='';pressUnit(b.dataset.u);render()}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){st.pre=b.dataset.a;render()}});
+$('copyBtn').addEventListener('click',async()=>{if(!shown){toast('Nothing to copy yet');return}const t=txt(fmt(shown,st.pre)).replace('−','-');
+ try{await navigator.clipboard.writeText(t);toast('Copied '+t)}catch(e){toast('Copy isn’t allowed here')}});
+const sheet=$('sheet');
+function openHist(){$('hList').innerHTML=st.hist.length?st.hist.map((h,i)=>`<li><button type="button" data-h="${i}"><span class="e">${exprHTML(h.e)}</span><span class="r">= ${html(fmt(h,st.pre))}</span></button></li>`).join(''):'<li class="empty">Your calculations will appear here.</li>';sheet.classList.add('open');$('hClose').focus()}
+$('histBtn').addEventListener('click',openHist);
+$('hClose').addEventListener('click',()=>sheet.classList.remove('open'));
+sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open')});
+$('hClear').addEventListener('click',()=>{st.hist=[];openHist();render()});
+$('hList').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;st.expr=st.hist[+b.dataset.h].e;st.done=false;errMsg='';sheet.classList.remove('open');render()});
+// a hardware keyboard works too
+document.addEventListener('keydown',e=>{if(sheet.classList.contains('open')){if(e.key==='Escape')sheet.classList.remove('open');return}
+ const map={'/':'÷','*':'×','-':'−','+':'+','Enter':'=','=':'=','Backspace':'⌫','Escape':'AC','^':'xʸ','(':'(',')':')','.':'.'};
+ let k=map[e.key]||(/^\d$/.test(e.key)?e.key:null);if(!k)return;e.preventDefault();press(k);render()});
+render();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
